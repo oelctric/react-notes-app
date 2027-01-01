@@ -40,7 +40,7 @@ src/
 ├── vendor/               local font files + @font-face rules
 ├── components/           one folder per component (JSX + CSS)
 ├── contexts/             CurrentUserContext
-├── hooks/useForm.js      form state + validation
+├── hooks/                useForm (form state + validation), useModalClose (Escape + overlay)
 ├── utils/
 │   ├── api.js            DummyJSON search + mock notes storage
 │   ├── auth.js           mock register/login/token check

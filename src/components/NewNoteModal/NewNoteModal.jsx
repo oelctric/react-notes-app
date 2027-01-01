@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./NewNoteModal.css";
+import Modal from "../Modal/Modal";
 import {
   AUTOSAVE_DELAY,
   DEFAULT_TABLE_SIZE,
@@ -103,7 +104,11 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
   const savedRangeRef = useRef(null);
   const timerRef = useRef(null);
   const noteIdRef = useRef(note?.id || null);
-  const draftRef = useRef({ title: note?.title || "", tags: note?.tags || [], color: note?.color || "default" });
+  const draftRef = useRef({
+    title: note?.title || "",
+    tags: note?.tags || [],
+    color: note?.color || "default",
+  });
 
   const [title, setTitle] = useState(note?.title || "");
   const [tags, setTags] = useState(note?.tags || []);
@@ -149,7 +154,7 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
         tags: currentTags,
         color: currentColor,
       },
-      noteIdRef.current
+      noteIdRef.current,
     )
       .then((saved) => {
         noteIdRef.current = saved.id;
@@ -182,10 +187,7 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
   const handleClose = useCallback(() => {
     const body = bodyRef.current;
     const isEmpty =
-      body &&
-      !draftRef.current.title.trim() &&
-      !body.innerText.trim() &&
-      !body.querySelector("img, table");
+      body && !draftRef.current.title.trim() && !body.innerText.trim() && !body.querySelector("img, table");
     const hasPendingSave = timerRef.current !== null;
     clearTimeout(timerRef.current);
     timerRef.current = null;
@@ -197,23 +199,14 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
     onClose();
   }, [onClose, onDelete, persistNote]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleEscape = (e) => {
-      if (e.key !== "Escape") return;
-      if (openMenu) setOpenMenu("");
-      else if (isDrawing) setIsDrawing(false);
-      else handleClose();
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [isOpen, openMenu, isDrawing, handleClose]);
+  // Escape backs out one layer at a time: menu, drawing pad, then the editor.
+  const handleEscape = useCallback(() => {
+    if (openMenu) setOpenMenu("");
+    else if (isDrawing) setIsDrawing(false);
+    else handleClose();
+  }, [openMenu, isDrawing, handleClose, setOpenMenu, setIsDrawing]);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  if (!isOpen) return null;
 
   function rememberSelection() {
     const selection = window.getSelection();
@@ -286,7 +279,8 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => insertHtml(`<img src="${reader.result}" alt="${escapeHtml(file.name)}"><p><br></p>`);
+    reader.onload = () =>
+      insertHtml(`<img src="${reader.result}" alt="${escapeHtml(file.name)}"><p><br></p>`);
     reader.readAsDataURL(file);
   }
 
@@ -372,20 +366,23 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
   const tint = color !== "default" ? NOTE_COLORS[color].fill : undefined;
 
   return (
-    <div className="note-modal" onMouseDown={(e) => e.target === e.currentTarget && handleClose()}>
-      <div
-        className="note-editor"
-        role="dialog"
-        aria-modal="true"
-        aria-label={note ? "Edit note" : "New note"}
-        style={tint ? { backgroundColor: tint } : undefined}
-      >
-        <div className="note-editor__toolbar">
-          <div className="note-editor__tools" role="toolbar" aria-label="Formatting">
-            {EDITOR_TOOLS.map((tool) => {
-              const isLocked = isGuest && GUEST_LOCKED_TOOLS.includes(tool.id);
-              const label = isLocked ? `${tool.label} — sign up to use` : tool.label;
-              return (
+    <Modal
+      name="note"
+      theme="dark"
+      isOpen={isOpen}
+      onClose={handleClose}
+      onEscape={handleEscape}
+      closeLabel="Close and save note"
+      className="note-editor"
+      style={tint ? { backgroundColor: tint } : undefined}
+      ariaLabel={note ? "Edit note" : "New note"}
+    >
+      <div className="note-editor__toolbar">
+        <div className="note-editor__tools" role="toolbar" aria-label="Formatting">
+          {EDITOR_TOOLS.map((tool) => {
+            const isLocked = isGuest && GUEST_LOCKED_TOOLS.includes(tool.id);
+            const label = isLocked ? `${tool.label} — sign up to use` : tool.label;
+            return (
               <button
                 key={tool.id}
                 className={`note-editor__tool${activeTool === tool.id ? " note-editor__tool_active" : ""}${
@@ -402,252 +399,241 @@ function NewNoteModal({ isOpen, note, isGuest, onClose, onSave, onDelete }) {
               >
                 <Icon>{renderToolIcon(tool.id)}</Icon>
               </button>
+            );
+          })}
+        </div>
+        <div className="note-editor__status">
+          {statusLabel && (
+            <span className={`note-editor__saved note-editor__saved_state_${status}`} role="status">
+              {status === "saved" && (
+                <Icon size={16}>
+                  <path strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                </Icon>
+              )}
+              {statusLabel}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {openMenu === "format" && (
+        <div className="note-menu note-menu_type_format" role="menu">
+          <p className="note-menu__label">Hierarchy</p>
+          {EDITOR_HEADINGS.map((heading) => (
+            <button
+              key={heading.tag}
+              className={`note-menu__heading note-menu__heading_type_${heading.tag}`}
+              type="button"
+              role="menuitem"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => runCommand("formatBlock", heading.tag)}
+            >
+              <span>{heading.label}</span>
+              <span className="note-menu__hint">{heading.hint}</span>
+            </button>
+          ))}
+          <div className="note-menu__divider" />
+          <p className="note-menu__label">Style</p>
+          <div className="note-menu__styles">
+            {EDITOR_STYLES.map((style) => (
+              <button
+                key={style.id}
+                className={`note-menu__style note-menu__style_type_${style.id}`}
+                type="button"
+                aria-label={style.id}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleStyle(style)}
+              >
+                {style.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {openMenu === "lists" && (
+        <div className="note-menu note-menu_type_lists" role="menu">
+          {EDITOR_LISTS.map((item) => (
+            <button
+              key={item.id}
+              className="note-menu__item"
+              type="button"
+              role="menuitem"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleList(item.id)}
+            >
+              <span className={`note-menu__glyph note-menu__glyph_type_${item.id}`} aria-hidden="true">
+                {item.id === "number" ? "1." : item.id === "check" ? "✓" : ""}
+              </span>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {openMenu === "table" && (
+        <div className="note-menu note-menu_type_table" role="menu">
+          <p className="note-menu__label">Insert table</p>
+          <div className="note-menu__grid" onMouseLeave={() => setTableSize(DEFAULT_TABLE_SIZE)}>
+            {Array.from({ length: TABLE_GRID.rows * TABLE_GRID.cols }, (_, i) => {
+              const row = Math.floor(i / TABLE_GRID.cols) + 1;
+              const col = (i % TABLE_GRID.cols) + 1;
+              const isOn = row <= tableSize.rows && col <= tableSize.cols;
+              return (
+                <button
+                  key={i}
+                  className={`note-menu__cell${isOn ? " note-menu__cell_active" : ""}`}
+                  type="button"
+                  aria-label={`${col} x ${row} table`}
+                  onMouseEnter={() => setTableSize({ rows: row, cols: col })}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insertHtml(buildTable(row, col))}
+                />
               );
             })}
           </div>
-          <div className="note-editor__status">
-            {statusLabel && (
-              <span className={`note-editor__saved note-editor__saved_state_${status}`} role="status">
-                {status === "saved" && (
-                  <Icon size={16}>
-                    <path strokeWidth="2.5" d="M5 13l4 4L19 7" />
-                  </Icon>
-                )}
-                {statusLabel}
-              </span>
-            )}
-            <button
-              className="note-editor__close"
-              type="button"
-              title="Close & save note"
-              aria-label="Close and save note"
-              onClick={handleClose}
-            >
-              <Icon>
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </Icon>
-            </button>
-          </div>
+          <p className="note-menu__size">
+            {tableSize.cols} x {tableSize.rows} Table
+          </p>
         </div>
+      )}
 
-        {openMenu === "format" && (
-          <div className="note-menu note-menu_type_format" role="menu">
-            <p className="note-menu__label">Hierarchy</p>
-            {EDITOR_HEADINGS.map((heading) => (
-              <button
-                key={heading.tag}
-                className={`note-menu__heading note-menu__heading_type_${heading.tag}`}
-                type="button"
-                role="menuitem"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => runCommand("formatBlock", heading.tag)}
-              >
-                <span>{heading.label}</span>
-                <span className="note-menu__hint">{heading.hint}</span>
+      {openMenu === "palette" && (
+        <div className="note-menu note-menu_type_palette" role="menu">
+          {Object.entries(NOTE_COLORS).map(([id, swatch]) => (
+            <button
+              key={id}
+              className={`note-menu__swatch${color === id ? " note-menu__swatch_active" : ""}`}
+              type="button"
+              aria-label={swatch.label}
+              aria-pressed={color === id}
+              style={{ backgroundColor: swatch.fill, borderColor: swatch.border }}
+              onClick={() => {
+                setColor(id);
+                setOpenMenu("");
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <div className="note-editor__content" onMouseDown={() => openMenu && setOpenMenu("")}>
+        <input
+          className="note-editor__title"
+          type="text"
+          placeholder="Title"
+          aria-label="Note title"
+          maxLength={80}
+          value={title}
+          onChange={(evt) => setTitle(evt.target.value)}
+        />
+        <p className="note-editor__meta">{`${formatDate(note?.createdAt)}  ·  ${meta}`}</p>
+        <div
+          ref={bodyRef}
+          className="note-editor__body"
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Note text"
+          data-placeholder="Start writing…"
+          onInput={scheduleSave}
+          onKeyUp={rememberSelection}
+          onMouseUp={rememberSelection}
+          onClick={handleBodyClick}
+          onKeyDown={handleBodyKeyDown}
+          onPaste={handlePaste}
+        />
+        {isDrawing && (
+          <div className="note-editor__drawing">
+            <canvas
+              ref={canvasRef}
+              className="note-editor__canvas"
+              width="1520"
+              height="560"
+              onPointerDown={startStroke}
+              onPointerMove={moveStroke}
+              onPointerUp={endStroke}
+              onPointerCancel={endStroke}
+            />
+            <div className="note-editor__drawing-actions">
+              <button className="note-editor__text-button" type="button" onClick={() => setIsDrawing(false)}>
+                Cancel
               </button>
-            ))}
-            <div className="note-menu__divider" />
-            <p className="note-menu__label">Style</p>
-            <div className="note-menu__styles">
-              {EDITOR_STYLES.map((style) => (
-                <button
-                  key={style.id}
-                  className={`note-menu__style note-menu__style_type_${style.id}`}
-                  type="button"
-                  aria-label={style.id}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleStyle(style)}
-                >
-                  {style.label}
-                </button>
-              ))}
+              <button
+                className="note-editor__text-button note-editor__text-button_primary"
+                type="button"
+                onClick={insertDrawing}
+              >
+                Insert drawing
+              </button>
             </div>
           </div>
         )}
+      </div>
 
-        {openMenu === "lists" && (
-          <div className="note-menu note-menu_type_lists" role="menu">
-            {EDITOR_LISTS.map((item) => (
+      <div className="note-editor__footer">
+        <ul className="note-editor__tags">
+          {tags.map((tag) => (
+            <li key={tag}>
               <button
-                key={item.id}
-                className="note-menu__item"
+                className="note-editor__tag"
                 type="button"
-                role="menuitem"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handleList(item.id)}
+                title="Remove tag"
+                aria-label={`Remove tag ${tag}`}
+                onClick={() => setTags(tags.filter((item) => item !== tag))}
               >
-                <span className={`note-menu__glyph note-menu__glyph_type_${item.id}`} aria-hidden="true">
-                  {item.id === "number" ? "1." : item.id === "check" ? "✓" : ""}
-                </span>
-                {item.label}
+                #{tag}
               </button>
-            ))}
-          </div>
-        )}
-
-        {openMenu === "table" && (
-          <div className="note-menu note-menu_type_table" role="menu">
-            <p className="note-menu__label">Insert table</p>
-            <div className="note-menu__grid" onMouseLeave={() => setTableSize(DEFAULT_TABLE_SIZE)}>
-              {Array.from({ length: TABLE_GRID.rows * TABLE_GRID.cols }, (_, i) => {
-                const row = Math.floor(i / TABLE_GRID.cols) + 1;
-                const col = (i % TABLE_GRID.cols) + 1;
-                const isOn = row <= tableSize.rows && col <= tableSize.cols;
-                return (
-                  <button
-                    key={i}
-                    className={`note-menu__cell${isOn ? " note-menu__cell_active" : ""}`}
-                    type="button"
-                    aria-label={`${col} x ${row} table`}
-                    onMouseEnter={() => setTableSize({ rows: row, cols: col })}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => insertHtml(buildTable(row, col))}
-                  />
-                );
-              })}
-            </div>
-            <p className="note-menu__size">
-              {tableSize.cols} x {tableSize.rows} Table
-            </p>
-          </div>
-        )}
-
-        {openMenu === "palette" && (
-          <div className="note-menu note-menu_type_palette" role="menu">
-            {Object.entries(NOTE_COLORS).map(([id, swatch]) => (
-              <button
-                key={id}
-                className={`note-menu__swatch${color === id ? " note-menu__swatch_active" : ""}`}
-                type="button"
-                aria-label={swatch.label}
-                aria-pressed={color === id}
-                style={{ backgroundColor: swatch.fill, borderColor: swatch.border }}
-                onClick={() => {
-                  setColor(id);
-                  setOpenMenu("");
+            </li>
+          ))}
+          <li>
+            {isAddingTag ? (
+              <input
+                className="note-editor__tag note-editor__tag_type_input"
+                type="text"
+                aria-label="New tag"
+                placeholder="#tag"
+                autoFocus
+                maxLength={24}
+                value={tagDraft}
+                onChange={(evt) => setTagDraft(evt.target.value.replace(/[\s,]/g, ""))}
+                onBlur={commitTag}
+                onKeyDown={(evt) => {
+                  if (evt.key === "Enter" || evt.key === ",") {
+                    evt.preventDefault();
+                    commitTag();
+                  }
+                  if (evt.key === "Escape") {
+                    evt.stopPropagation();
+                    setTagDraft("");
+                    setIsAddingTag(false);
+                  }
                 }}
               />
-            ))}
-          </div>
-        )}
-
-        <div className="note-editor__content" onMouseDown={() => openMenu && setOpenMenu("")}>
-          <input
-            className="note-editor__title"
-            type="text"
-            placeholder="Title"
-            aria-label="Note title"
-            maxLength={80}
-            value={title}
-            onChange={(evt) => setTitle(evt.target.value)}
-          />
-          <p className="note-editor__meta">
-            {`${formatDate(note?.createdAt)}  ·  ${meta}`}
-          </p>
-          <div
-            ref={bodyRef}
-            className="note-editor__body"
-            contentEditable
-            suppressContentEditableWarning
-            role="textbox"
-            aria-multiline="true"
-            aria-label="Note text"
-            data-placeholder="Start writing…"
-            onInput={scheduleSave}
-            onKeyUp={rememberSelection}
-            onMouseUp={rememberSelection}
-            onClick={handleBodyClick}
-            onKeyDown={handleBodyKeyDown}
-            onPaste={handlePaste}
-          />
-          {isDrawing && (
-            <div className="note-editor__drawing">
-              <canvas
-                ref={canvasRef}
-                className="note-editor__canvas"
-                width="1520"
-                height="560"
-                onPointerDown={startStroke}
-                onPointerMove={moveStroke}
-                onPointerUp={endStroke}
-                onPointerCancel={endStroke}
-              />
-              <div className="note-editor__drawing-actions">
-                <button className="note-editor__text-button" type="button" onClick={() => setIsDrawing(false)}>
-                  Cancel
-                </button>
-                <button className="note-editor__text-button note-editor__text-button_primary" type="button" onClick={insertDrawing}>
-                  Insert drawing
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="note-editor__footer">
-          <ul className="note-editor__tags">
-            {tags.map((tag) => (
-              <li key={tag}>
-                <button
-                  className="note-editor__tag"
-                  type="button"
-                  title="Remove tag"
-                  aria-label={`Remove tag ${tag}`}
-                  onClick={() => setTags(tags.filter((item) => item !== tag))}
-                >
-                  #{tag}
-                </button>
-              </li>
-            ))}
-            <li>
-              {isAddingTag ? (
-                <input
-                  className="note-editor__tag note-editor__tag_type_input"
-                  type="text"
-                  aria-label="New tag"
-                  placeholder="#tag"
-                  autoFocus
-                  maxLength={24}
-                  value={tagDraft}
-                  onChange={(evt) => setTagDraft(evt.target.value.replace(/[\s,]/g, ""))}
-                  onBlur={commitTag}
-                  onKeyDown={(evt) => {
-                    if (evt.key === "Enter" || evt.key === ",") {
-                      evt.preventDefault();
-                      commitTag();
-                    }
-                    if (evt.key === "Escape") {
-                      evt.stopPropagation();
-                      setTagDraft("");
-                      setIsAddingTag(false);
-                    }
-                  }}
-                />
-              ) : (
-                <button
-                  className="note-editor__tag note-editor__tag_type_add"
-                  type="button"
-                  onClick={() => setIsAddingTag(true)}
-                >
-                  + Add tag
-                </button>
-              )}
-            </li>
-          </ul>
-        </div>
-
-        <input
-          ref={fileInputRef}
-          className="note-editor__file"
-          type="file"
-          accept="image/*"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={handleFile}
-        />
+            ) : (
+              <button
+                className="note-editor__tag note-editor__tag_type_add"
+                type="button"
+                onClick={() => setIsAddingTag(true)}
+              >
+                + Add tag
+              </button>
+            )}
+          </li>
+        </ul>
       </div>
-    </div>
+
+      <input
+        ref={fileInputRef}
+        className="note-editor__file"
+        type="file"
+        accept="image/*"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleFile}
+      />
+    </Modal>
   );
 }
 

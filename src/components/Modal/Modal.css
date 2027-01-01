@@ -1,0 +1,74 @@
+/* Overlay and close button shared by every popup. The light theme is the Figma
+   "Login panel" frame, the dark theme is the "New note overlay" frame. */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  animation: modal-fade 0.2s ease;
+}
+
+.modal_theme_light {
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: clamp(24px, 23.2vh, 251px) var(--page-gutter) 24px;
+  background-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+
+.modal_theme_dark {
+  align-items: center;
+  padding: 24px var(--page-gutter);
+  background-color: rgba(2, 6, 23, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal__container {
+  position: relative;
+  width: 100%;
+}
+
+.modal__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23737b82' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E") center no-repeat;
+  transition: background-color 0.2s ease;
+}
+
+.modal__close:hover {
+  background-color: var(--color-hero);
+}
+
+.modal__close:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .modal_theme_dark {
+    padding: 0;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .modal_theme_light {
+    padding-top: 64px;
+  }
+}

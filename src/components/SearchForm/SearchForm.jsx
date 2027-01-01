@@ -1,13 +1,13 @@
 import { useState } from "react";
 import "./SearchForm.css";
+import Form from "../Form/Form";
 import { EMPTY_SEARCH_MESSAGE } from "../../utils/constants";
 
 function SearchForm({ onSearch }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
 
-  function handleSubmit(evt) {
-    evt.preventDefault();
+  function handleSubmit() {
     const keyword = query.trim();
     if (!keyword) {
       setError(EMPTY_SEARCH_MESSAGE);
@@ -18,7 +18,7 @@ function SearchForm({ onSearch }) {
   }
 
   return (
-    <form className="search-form" role="search" onSubmit={handleSubmit} noValidate>
+    <Form className="search-form" role="search" onSubmit={handleSubmit}>
       <input
         className="search-form__input"
         type="search"
@@ -35,7 +35,7 @@ function SearchForm({ onSearch }) {
       <button className="search-form__button" type="submit">
         Search
       </button>
-    </form>
+    </Form>
   );
 }
 

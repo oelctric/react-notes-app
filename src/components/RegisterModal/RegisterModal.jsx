@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import "./RegisterModal.css";
 import ModalWithForm from "../ModalWithForm/ModalWithForm";
+import Input from "../Input/Input";
 import { useForm } from "../../hooks/useForm";
 import { REGISTER_INITIAL_VALUES } from "../../utils/constants";
-
 
 function RegisterModal({ isOpen, onClose, onRegister, onSwitch, isSubmitting, serverError, notice }) {
   const { values, errors, isValid, handleChange, resetForm } = useForm(REGISTER_INITIAL_VALUES);
@@ -17,8 +17,7 @@ function RegisterModal({ isOpen, onClose, onRegister, onSwitch, isSubmitting, se
     errors.confirmPassword ||
     (values.confirmPassword && !passwordsMatch ? "Passwords do not match" : "");
 
-  function handleSubmit(evt) {
-    evt.preventDefault();
+  function handleSubmit() {
     if (!passwordsMatch) return;
     onRegister({
       name: values.name.trim(),
@@ -55,21 +54,16 @@ function RegisterModal({ isOpen, onClose, onRegister, onSwitch, isSubmitting, se
         </p>
       }
     >
-      {fields.map((field) => {
-        const error = field.name === "confirmPassword" ? confirmError : errors[field.name];
-        return (
-          <label className="modal__field" key={field.name}>
-            <input
-              {...field}
-              className={`modal__input${error ? " modal__input_invalid" : ""}`}
-              required
-              value={values[field.name]}
-              onChange={handleChange}
-            />
-            <span className="modal__error">{error}</span>
-          </label>
-        );
-      })}
+      {fields.map((field) => (
+        <Input
+          {...field}
+          key={field.name}
+          required
+          value={values[field.name]}
+          onChange={handleChange}
+          error={field.name === "confirmPassword" ? confirmError : errors[field.name]}
+        />
+      ))}
     </ModalWithForm>
   );
 }

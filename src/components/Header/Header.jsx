@@ -8,7 +8,7 @@ function Header({ isLoggedIn, onSearch, onLoginClick, onLogout }) {
   return (
     <header className="header">
       <Link to="/" className="header__brand" aria-label="IdeaBinder home">
-        <img className="header__logo" src={logo} alt="" />
+        <img className="header__logo" src={logo} alt="IdeaBinder logo" />
         <span className="header__name">IdeaBinder</span>
       </Link>
       <SearchForm onSearch={onSearch} />
